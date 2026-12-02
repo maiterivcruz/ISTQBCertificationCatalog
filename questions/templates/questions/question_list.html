@@ -80,18 +80,10 @@
                 <div class="question-card" id="card-{{ q.id }}" data-correct="{{ q.correct_option }}" data-points="{{ q.points }}">
                     <div class="question-header">
                         <div class="q-number">{{ forloop.counter }}</div>
-                        <div class="q-stem">
-                            {{ q.stem_before|format_roman_numerals }}
-                            {% if q.diagram_image %}
-                            <div class="q-diagram-container">
-                                <img src="{% static 'questions/images/diagrams/' %}{{ q.diagram_image }}"
+                        <div class="q-stem">{{ q.stem_before|format_roman_numerals }}{% if q.diagram_image %}<div class="q-diagram-container"><img src="{% static 'questions/images/diagrams/' %}{{ q.diagram_image }}"
                                     alt="State transition diagram for Question {{ forloop.counter }}"
                                     class="q-diagram-image"
-                                    loading="lazy" />
-                            </div>
-                            {% endif %}
-                            {% if q.table %}
-                            <div class="table-responsive">
+                                    loading="lazy" /></div>{% endif %}{% if q.table %}<div class="table-responsive">
                                 <table class="q-data-table">
                                     <thead>
                                         <tr>
@@ -106,10 +98,7 @@
                                         {% endfor %}
                                     </tbody>
                                 </table>
-                            </div>
-                            {% endif %}
-                            {{ q.stem_after|format_roman_numerals }}
-                        </div>
+                            </div>{% endif %}{{ q.stem_after|format_roman_numerals }}</div>
                     </div>
 
                     <div class="options">
@@ -124,8 +113,7 @@
                     </div>
 
                     <div class="answer-panel" id="answer-{{ q.id }}">
-                        <div class="answer-label">Explanation</div>
-                        {{ q.answer|format_roman_numerals }}
+                        <div class="answer-label">Explanation</div>{{ q.answer|format_roman_numerals }}
                     </div>
                 </div>
                 {% endfor %}

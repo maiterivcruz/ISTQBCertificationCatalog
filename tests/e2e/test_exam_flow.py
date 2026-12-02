@@ -57,6 +57,46 @@ def test_exam_structure_callout_is_shown(exam):
     expect(exam.exam_structure).to_contain_text('Passing Score')
 
 
+@pytest.mark.parametrize('width', [375, 1280])
+def test_question_text_starts_close_to_number(page, base_url, width):
+    page.set_viewport_size({'width': width, 'height': 900})
+    ExamPage(page, base_url).open()
+    spacing = page.locator('.question-header').first.evaluate('''header => {
+        const number = header.querySelector('.q-number');
+        const text = header.querySelector('.q-stem').firstChild;
+        const start = text.textContent.search(/\\S/);
+        const range = document.createRange();
+        range.setStart(text, start);
+        range.setEnd(text, start + 1);
+        return {
+            distance: range.getBoundingClientRect().left - number.getBoundingClientRect().right,
+            rem: parseFloat(getComputedStyle(document.documentElement).fontSize),
+        };
+    }''')
+    assert 0 <= spacing['distance'] <= spacing['rem']
+
+
+@pytest.mark.parametrize('content', ['.table-responsive', '.q-diagram-container'])
+def test_text_after_embedded_content_is_not_indented(exam, content):
+    offset = exam.page.locator(f'.q-stem {content}').first.evaluate('''element => {
+        const text = element.nextSibling;
+        const start = text.textContent.search(/\\S/);
+        const range = document.createRange();
+        range.setStart(text, start);
+        range.setEnd(text, start + 1);
+        return range.getBoundingClientRect().left - element.parentElement.getBoundingClientRect().left;
+    }''')
+    assert abs(offset) <= 1
+
+
+def test_roman_substatements_have_compact_indentation(exam):
+    spacing = exam.page.locator('.q-stem .roman-item').first.evaluate('''item => ({
+        distance: item.getBoundingClientRect().left - item.closest('.q-stem').getBoundingClientRect().left,
+        rem: parseFloat(getComputedStyle(document.documentElement).fontSize),
+    })''')
+    assert 0 <= spacing['distance'] <= spacing['rem']
+
+
 def test_all_correct_answers_pass(exam):
     exam.answer_all_correctly()
     exam.submit()
