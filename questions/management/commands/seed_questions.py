@@ -76,6 +76,13 @@ TEXT_CORRECTIONS = {
         'c) 7\n'
         'd) 3'
     ),
+    ('B', 6): (
+        'Which of the following statements is a CORRECT example of the value of traceability?\n'
+        'a) Traceability between the mitigated risks and test cases that passed provides a means of determining the level of residual risk\n'
+        'b) Traceability between user requirements and test results provides a means of measuring project progress against business goals\n'
+        'c) Traceability between testers and test cases that failed provides a means of determining the skill level of the testers\n'
+        'd) Traceability between the identified risks and written test conditions provides a means of determining which risks are worth testing'
+    ),
     ('B', 23): (
         'A storage system can store up to three elements and is modeled by the following state transition diagram. '
         'The variable N represents the number of currently stored elements.\n\n'
