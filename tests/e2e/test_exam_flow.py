@@ -104,7 +104,7 @@ def test_all_correct_answers_pass(exam):
 
 
 def test_multi_answer_questions_use_checkboxes_and_score_correctly(exam):
-    multi = exam.page.locator('.question-card[data-correct*=","]')
+    multi = exam.cards.filter(has=exam.page.locator('input[type="checkbox"]'))
     assert multi.count() > 0
     expect(multi.first.locator('input[type="checkbox"]').first).to_be_visible()
     expect(multi.first.locator('input[type="radio"]')).to_have_count(0)
@@ -123,6 +123,92 @@ def test_all_wrong_answers_fail(exam):
 def test_unanswered_exam_fails_and_reset_restores_pending(exam):
     exam.submit()
     exam.expect_status('Failed')
+    expect(exam.right).to_have_text('0')
+    expect(exam.wrong).to_have_text('0')
+    expect(exam.pending).to_have_text(str(exam.cards.count()))
+    expect(exam.cards.first.locator('.answer-content')).not_to_be_empty()
     exam.reset_button.click()
     exam.expect_status('Pending')
+    expect(exam.pending).to_have_text('0')
+    expect(exam.cards.first.locator('.answer-content')).to_be_empty()
+    expect(exam.submit_button).to_be_enabled()
+
+
+def test_unanswered_question_is_pending(exam):
+    unanswered = exam.cards.first
+    unanswered_id = int(unanswered.get_attribute('id').removeprefix('card-'))
+    for question in exam.answer_key():
+        if question['id'] == unanswered_id:
+            continue
+        card = exam.page.locator(f'#card-{question["id"]}')
+        for letter in question['correct_options']:
+            card.locator(f'input[value="{letter}"]').check()
+
+    exam.submit()
+
+    expect(exam.right).to_have_text(str(exam.cards.count() - 1))
+    expect(exam.wrong).to_have_text('0')
+    expect(exam.pending).to_have_text('1')
+    exam.expect_status('Passed')
+    expect(unanswered.locator('.answer-panel')).to_be_visible()
+
+
+def test_wrong_and_unanswered_questions_are_counted_separately(exam):
+    card = exam.cards.filter(has=exam.page.locator('input[type="radio"]')).first
+    question_id = int(card.get_attribute('id').removeprefix('card-'))
+    correct = next(q['correct_options'][0] for q in exam.answer_key() if q['id'] == question_id)
+    card.locator(f'input:not([value="{correct}"])').first.check()
+
+    exam.submit()
+
+    expect(exam.right).to_have_text('0')
+    expect(exam.wrong).to_have_text('1')
+    expect(exam.pending).to_have_text(str(exam.cards.count() - 1))
+
+
+def test_failed_submission_can_be_retried(exam):
+    exam.page.route('**/api/exam/**/submit/', lambda route: route.abort())
+    exam.submit()
+    expect(exam.page.locator('#submit-message')).to_contain_text('Unable to submit')
+    expect(exam.submit_button).to_be_enabled()
+    expect(exam.cards.first.locator('input').first).to_be_enabled()
+    exam.page.unroute_all()
+    exam.submit()
+    exam.expect_status('Failed')
+
+
+def test_submission_avoids_cached_pre_api_script(page, base_url):
+    page.route('**/question_list.js', lambda route: route.fulfill(
+        body='function submitExam() { document.getElementById("submit-btn").disabled = true; }',
+        content_type='application/javascript',
+    ))
+    exam = ExamPage(page, base_url).open()
+    exam.submit()
+    exam.expect_status('Failed')
+    expect(exam.pending).to_have_text(str(exam.cards.count()))
+
+
+def test_timer_expiry_submits_via_api(exam):
+    exam.start_timer(0)
+    exam.page.evaluate('timerSecondsLeft = 1')
+    exam.expect_status('Failed')
+    expect(exam.pending).to_have_text(str(exam.cards.count()))
+
+
+def test_reset_ignores_response_from_inflight_submission(exam):
+    exam.page.evaluate('''() => {
+        window.fetch = () => new Promise(resolve => { window.finishSubmission = resolve; });
+    }''')
+    exam.submit()
+    expect(exam.submit_button).to_be_disabled()
+    exam.reset_button.click()
+    exam.page.evaluate('''async () => {
+        window.finishSubmission(new Response(JSON.stringify({
+            correct: 0, wrong: 0, pending: 40, ungraded: 0,
+            status: 'Failed', questions: []
+        }), {status: 200}));
+        await new Promise(resolve => setTimeout(resolve, 0));
+    }''')
+    expect(exam.status).to_have_text('Pending')
+    expect(exam.pending).to_have_text('0')
     expect(exam.submit_button).to_be_enabled()

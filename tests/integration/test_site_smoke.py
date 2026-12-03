@@ -26,7 +26,7 @@ def test_catalog_loads(client):
 def test_default_exam_page_loads(client):
     response = client.get('/exam/ctfl/A/')
     assert response.status_code == 200
-    assert b'data-pass-ratio' in response.content
+    assert b'data-submit-url' in response.content
 
 
 def test_every_loaded_exam_page_returns_200(client):
@@ -68,11 +68,9 @@ def test_banner_shows_full_certification_name(client):
     assert 'Certified Tester Foundation Level' in html
 
 
-def test_exam_page_exposes_timer_minutes_and_pass_ratio(client):
+def test_exam_page_exposes_timer_minutes(client):
     html = client.get('/exam/ctfl/A/').content.decode()
     structure = ExamStructure.objects.filter(certification='ctfl').first()
-    ratio = structure.passing_score / structure.total_points
-    assert f'data-pass-ratio="{ratio:.4f}"' in html
     assert f'{structure.minutes} min' in html
     assert f'{structure.minutes_extended} min' in html
 
