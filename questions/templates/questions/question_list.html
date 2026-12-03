@@ -11,7 +11,7 @@
     <link rel="stylesheet" href="{% static 'questions/css/question_list.css' %}">
 </head>
 
-<body data-pass-ratio="{{ pass_ratio|stringformat:'.4f' }}">
+<body data-submit-url="{% url 'submit_exam' cert_id current_exam %}">
 
     <header>
         <div class="header-left">
@@ -35,6 +35,10 @@
                 <span class="label">Wrong</span>
                 <span class="count" id="wrong-count">0</span>
             </div>
+            <div class="score-badge">
+                <span class="label">Pending</span>
+                <span class="count" id="pending-count">0</span>
+            </div>
             <div id="status-badge">
                 <span class="label">Status</span>
                 <span class="status-text status-pending" id="status-text">Pending</span>
@@ -45,6 +49,7 @@
         </div>
     </header>
 
+    <div hidden>{% csrf_token %}</div>
     <div class="shell">
 
         <!-- Left sidebar -->
@@ -53,6 +58,7 @@
         <!-- Questions -->
         <div class="content-area">
             <main>
+                <p id="submit-message" class="page-intro" role="alert" hidden></p>
                 <p class="page-intro">
                     Select an answer for each question, then click <strong>Submit</strong> to check your results.
                     The correct answers and explanations will be revealed after submission.
@@ -77,7 +83,7 @@
 
                 {% if questions %}
                 {% for q in questions %}
-                <div class="question-card" id="card-{{ q.id }}" data-correct="{{ q.correct_option }}" data-points="{{ q.points }}">
+                <div class="question-card" id="card-{{ q.id }}">
                     <div class="question-header">
                         <div class="q-number">{{ forloop.counter }}</div>
                         <div class="q-stem">{{ q.stem_before|format_roman_numerals }}{% if q.diagram_image %}<div class="q-diagram-container"><img src="{% static 'questions/images/diagrams/' %}{{ q.diagram_image }}"
@@ -113,7 +119,9 @@
                     </div>
 
                     <div class="answer-panel" id="answer-{{ q.id }}">
-                        <div class="answer-label">Explanation</div>{{ q.answer|format_roman_numerals }}
+                        <div class="answer-label">Explanation</div>
+                        <div class="answer-ungraded" hidden>Answer key unavailable; this question cannot be graded.</div>
+                        <div class="answer-content"></div>
                     </div>
                 </div>
                 {% endfor %}
@@ -125,7 +133,7 @@
 
     </div>
 
-    <script src="{% static 'questions/js/question_list.js' %}" defer></script>
+    <script src="{% static 'questions/js/question_list.js' %}?v=2" defer></script>
 
     <footer class="site-footer">
         Disclaimer: This application is an independent, non-commercial educational project created for training and test

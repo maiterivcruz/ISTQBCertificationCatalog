@@ -27,6 +27,7 @@ class ExamPage:
         self.status = page.locator('#status-text')
         self.right = page.locator('#right-count')
         self.wrong = page.locator('#wrong-count')
+        self.pending = page.locator('#pending-count')
         self.cards = page.locator('.question-card')
         self.exam_structure = page.locator('.exam-structure')
 
@@ -37,20 +38,33 @@ class ExamPage:
     def start_timer(self, index):
         self.timer_buttons.nth(index).click()
 
+    def answer_key(self):
+        return self.page.evaluate('''async () => {
+            const response = await fetch(document.body.dataset.submitUrl, {
+                method: 'POST',
+                headers: {
+                    'Content-Type': 'application/json',
+                    'X-CSRFToken': document.querySelector('[name="csrfmiddlewaretoken"]').value,
+                },
+                body: JSON.stringify({answers: {}}),
+            });
+            if (!response.ok) throw new Error(`Answer key request failed: ${response.status}`);
+            return (await response.json()).questions;
+        }''')
+
     def answer_all_correctly(self):
-        for i in range(self.cards.count()):
-            card = self.cards.nth(i)
-            for letter in card.get_attribute('data-correct').split(','):
-                card.locator(f'input[value="{letter.strip()}"]').check()
+        for question in self.answer_key():
+            card = self.page.locator(f'#card-{question["id"]}')
+            for letter in question['correct_options']:
+                card.locator(f'input[value="{letter}"]').check()
 
     def answer_all_wrong(self):
-        for i in range(self.cards.count()):
-            card = self.cards.nth(i)
-            correct = {c.strip() for c in card.get_attribute('data-correct').split(',')}
-            radios = card.locator('input[type="radio"]')
-            for j in range(radios.count()):
-                if radios.nth(j).get_attribute('value') not in correct:
-                    radios.nth(j).check()
+        for question in self.answer_key():
+            card = self.page.locator(f'#card-{question["id"]}')
+            options = card.locator('input')
+            for j in range(options.count()):
+                if options.nth(j).get_attribute('value') not in question['correct_options']:
+                    options.nth(j).check()
                     break
 
     def submit(self):

@@ -19,16 +19,31 @@
   </header>
 
   <main>
-    <h2 class="page-title">Available Certifications</h2>
-    <p class="page-sub">Click an exam button to start practicing, or download the syllabus and sample exam materials for
-      any certification.</p>
+    <div class="catalog-intro">
+      <div class="catalog-intro-text">
+        <h2 class="page-title">Available Certifications</h2>
+        <p class="page-sub">Click an exam button to start practicing, or download the syllabus and sample exam materials for
+          any certification.</p>
+      </div>
+
+      <div class="catalog-filter" id="catalog-filter" data-api-url="{% url 'certification_list' %}" hidden>
+        <label for="category-filter">Filter by category</label>
+        <select id="category-filter">
+          <option value="">All categories</option>
+          {% for section in certifications %}
+          <option value="{{ section.category|slugify }}">{{ section.category }}</option>
+          {% endfor %}
+        </select>
+        <p id="filter-status" role="status" aria-live="polite"></p>
+      </div>
+    </div>
 
     {% for section in certifications %}
     <div class="category-section">
       <div class="category-heading">{{ section.category }}</div>
       <div class="card-grid">
         {% for cert in section.items %}
-        <div class="cert-card">
+        <div class="cert-card" data-cert-id="{{ cert.id }}">
           <div class="card-top">
             <div class="badge-row">
               <span class="badge badge-{{ cert.badge_color }}">{{ cert.badge }}</span>
@@ -60,6 +75,8 @@
     </div>
     {% endfor %}
   </main>
+
+  <script src="{% static 'questions/js/catalog.js' %}" defer></script>
 
   <footer class="site-footer">
     Disclaimer: This application is an independent, non-commercial educational project created for training and test

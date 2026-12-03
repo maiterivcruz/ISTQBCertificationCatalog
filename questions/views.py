@@ -506,8 +506,6 @@ def question_list(request, cert_id='ctfl', exam='A'):
         'has_appendix': any(e['exam_id'] == 'E' for e in exams),
         'chapters': get_chapters(cert_id),
         'exam_structures': exam_structures,
-        'pass_ratio': (primary.passing_score / primary.total_points
-                       if primary else 0.65),
         'timer_minutes': (primary.minutes if primary else 60,
                           primary.minutes_extended if primary else 75),
         'cert': cert,

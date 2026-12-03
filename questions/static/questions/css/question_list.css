@@ -441,7 +441,7 @@ main {
 }
 
 /* ── Responsive & Mobile Breakpoints ── */
-@media (max-width: 900px) {
+@media (max-width: 1200px) {
     header {
         position: static;
         min-height: auto;

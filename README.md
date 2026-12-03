@@ -9,22 +9,24 @@ A Django web app for browsing the full ISTQB® certification catalog and practic
 ## Features
 
 - Certification catalog landing page covering **26 ISTQB® certifications** (Core Foundation, Core Advanced, Specialist, and Expert Level), organized by category
+- Category filter on the catalog page powered by the certifications API
 - Each card links to its official **Syllabus PDF**, plus interactive **Exam** buttons for certifications with loaded sample exam questions
 - Questions displayed as cards with radio-button answer options
-- **Submit** button grades all answers at once; correct/wrong highlighted in green/red
-- Sticky header with live Correct / Wrong counters and a Pass/Fail status badge
+- **Submit** button grades all answers at once; correct/wrong highlighted in green/red, and unanswered questions count as pending and earn zero points
+- Sticky header with Correct / Wrong / Pending counters and a Pass/Fail status badge
 - **Reset** button clears all selections and scores
 - **Shuffle** button randomizes the question order; **Reset** restores the original order
 - Left sidebar to switch between exam sets and jump to the syllabus PDF
 - Exam button labels adapt automatically: certifications with a single loaded exam just show **Exam**; CTFL (which has multiple sets) shows **Exam A/B/C/D** plus **Appendix A**
 - Admin panel to add, edit, and reorder questions
 - External CSS files for shared, catalog, and exam-page styles
-- External JavaScript file for exam grading, reset, and shuffle behavior
+- Django REST Framework APIs list certifications and grade submissions; JavaScript handles results, reset, and shuffle
 
 ## Requirements
 
 - Python 3.12+
 - Django 6.x (installed via virtual environment)
+- Django REST Framework (certification and exam APIs)
 - `pypdf` (for parsing sample exam PDFs)
 
 ## Setup
@@ -56,6 +58,32 @@ python manage.py runserver
 ```
 
 Open http://127.0.0.1:8000/ in your browser. The database (`db.sqlite3`) already ships with sample exam questions seeded for 21 certifications — no seeding step is required to try the app.
+
+## APIs
+
+### List certifications
+
+`GET /api/certifications/` returns a JSON array with each certification's `id`, `title`, `short`, `description`, `category`, and `category_slug`. Filter by category name or slug, without regard to case:
+
+```text
+/api/certifications/?category=core-foundation
+/api/certifications/?category=core-advanced
+/api/certifications/?category=specialist-technologies-and-approaches
+```
+
+The response includes the slugs for all other categories. An unknown category returns an empty array; an empty `category` returns HTTP 400. The catalog page uses this API when its category filter changes.
+
+### Submit an exam
+
+`POST /api/exam/<certification>/<exam>/submit/` accepts JSON containing question IDs and selected option letters:
+
+```json
+{"answers": {"123": ["a"], "124": ["b", "c"]}}
+```
+
+Omitted IDs and empty lists represent unanswered questions. The response includes `correct`, `wrong`, `pending`, and `ungraded` counts; `earned_points`, `max_points`, and `status` (`Passed` or `Failed`); and a `questions` list with each question's `id`, `status`, `correct_options`, and escaped, formatted `explanation_html`. Multiple-choice answers must match all correct options. Pending questions earn zero points. Questions without an answer key are excluded from the available points; if answered, they are reported as `ungraded`.
+
+The endpoint requires a Django CSRF token: load an exam page to receive the cookie and send its token in the `X-CSRFToken` header. Invalid answers return HTTP 400, an unknown certification or exam returns 404, and a missing or invalid CSRF token returns 403. Results are not stored.
 
 ## Render Deployment
 
@@ -175,8 +203,35 @@ playwright install chromium          # once, for browser tests
 pytest tests/unit tests/integration  # fast, no browser
 pytest -m smoke                      # minimal post-deploy checks
 pytest tests/e2e                     # Playwright (starts a local server)
+pytest --headed --slowmo 500         # all tests; show browser actions with a 500 ms delay
+pytest tests/e2e --headed --slowmo 500  # visible browser tests only
 BASE_URL=https://<your-app>.onrender.com pytest tests/e2e -m smoke   # against Render
 ```
+
+`--slowmo` is measured in milliseconds; adjust it to make browser actions faster or slower.
+Only the end-to-end tests open a browser; unit and integration tests run without one.
+
+### Playwright Inspector
+
+```bash
+PWDEBUG=1 pytest tests/e2e -s  # debug browser tests step by step
+PWDEBUG=1 pytest tests/e2e/test_exam_flow.py::test_all_correct_answers_pass -s  # debug one test
+```
+
+The Inspector lets you step through tests while they run; Trace Viewer lets you
+review a recorded test afterward.
+
+### Playwright Trace Viewer
+
+```bash
+pytest tests/e2e --tracing on                    # record a trace for each browser test
+playwright show-trace "test-results/<test-name>/trace.zip"
+```
+
+Replace `<test-name>` with the generated directory name. Use `--tracing retain-on-failure`
+instead to keep traces only for failed tests. Pytest clears its output directory
+(`test-results/` by default) at the start of a run, so save any traces you want to keep first.
+Traces can contain page content and network data.
 
 Unit and integration tests run on a temporary copy of `db.sqlite3`; the committed
 file is never modified. Performance (Locust, budgets: p95 < 500 ms, errors < 1%):

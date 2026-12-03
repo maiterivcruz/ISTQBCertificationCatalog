@@ -2,6 +2,7 @@
 const originalOrder = [...document.querySelectorAll('.question-card')];
 
 let submitted = false;
+let submissionController = null;
 
 let timerSecondsLeft = 0;
 let timerInterval = null;
@@ -57,72 +58,101 @@ document.querySelectorAll('.timer-btn').forEach(btn => {
     btn.addEventListener('click', () => startExamTimer(Number(btn.dataset.minutes)));
 });
 
-function submitExam() {
-    if (submitted) return;
-    submitted = true;
+async function submitExam() {
+    if (submitted || submissionController) return;
+    const controller = new AbortController();
+    submissionController = controller;
+    const timerWasRunning = timerInterval !== null;
     stopTimer();
     document.getElementById('submit-btn').disabled = true;
+    const message = document.getElementById('submit-message');
+    message.hidden = true;
+    const answers = {};
 
-    let right = 0, wrong = 0, earned = 0, maxPoints = 0;
-
-    document.querySelectorAll('.question-card').forEach(card => {
+    originalOrder.forEach(card => {
         const id = card.id.replace('card-', '');
-        const correct = card.dataset.correct.split(',').map(s => s.trim()).filter(Boolean);
-        const radios = card.querySelectorAll(`input[name="q${id}"]`);
-        const selected = [];
-
-        radios.forEach(r => {
-            if (r.checked) selected.push(r.value);
-            r.disabled = true;
+        answers[id] = [];
+        card.querySelectorAll('input').forEach(input => {
+            if (input.checked) answers[id].push(input.value);
+            input.disabled = true;
         });
-
-        if (correct.length === 0) return;
-
-        const isCorrect =
-            selected.length === correct.length &&
-            correct.every(c => selected.includes(c));
-
-        const points = Number(card.dataset.points) || 1;
-        maxPoints += points;
-        isCorrect ? right++ : wrong++;
-        if (isCorrect) earned += points;
-
-        selected.forEach(val => {
-            const lbl = document.getElementById(`lbl-${id}-${val}`);
-            if (lbl) lbl.classList.add(isCorrect ? 'correct' : 'wrong');
-        });
-
-        if (!isCorrect) {
-            correct.forEach(val => {
-                const lbl = document.getElementById(`lbl-${id}-${val}`);
-                if (lbl) lbl.classList.add('correct');
-            });
-        }
-
-        document.getElementById(`answer-${id}`).classList.add('visible');
     });
+    document.querySelectorAll('.timer-btn').forEach(btn => btn.disabled = true);
 
-    document.getElementById('right-count').textContent = right;
-    document.getElementById('wrong-count').textContent = wrong;
+    try {
+        const response = await fetch(document.body.dataset.submitUrl, {
+            method: 'POST',
+            headers: {
+                'Content-Type': 'application/json',
+                'X-CSRFToken': document.querySelector('[name="csrfmiddlewaretoken"]').value,
+            },
+            body: JSON.stringify({answers}),
+            signal: controller.signal,
+        });
+        if (!response.ok) {
+            throw new Error(`Server returned ${response.status}`);
+        }
+        const result = await response.json();
+        if (submissionController !== controller) return;
+        submitted = true;
 
-    const statusEl = document.getElementById('status-text');
-    statusEl.classList.remove('status-pending', 'status-passed', 'status-failed');
-    const passRatio = parseFloat(document.body.dataset.passRatio) || 0.65;
-    if (maxPoints > 0 && earned / maxPoints >= passRatio) {
-        statusEl.textContent = 'Passed';
-        statusEl.classList.add('status-passed');
-    } else {
-        statusEl.textContent = 'Failed';
-        statusEl.classList.add('status-failed');
+        result.questions.forEach(question => {
+            const id = question.id;
+            answers[id].forEach(val => {
+                const label = document.getElementById(`lbl-${id}-${val}`);
+                if (question.status === 'correct' || question.status === 'wrong') {
+                    label.classList.add(question.status);
+                }
+            });
+            if (question.status !== 'correct') {
+                question.correct_options.forEach(val => {
+                    const label = document.getElementById(`lbl-${id}-${val}`);
+                    if (label) label.classList.add('correct');
+                });
+            }
+            const panel = document.getElementById(`answer-${id}`);
+            panel.querySelector('.answer-content').innerHTML = question.explanation_html;
+            panel.querySelector('.answer-ungraded').hidden = question.correct_options.length > 0;
+            panel.classList.add('visible');
+        });
+
+        document.getElementById('right-count').textContent = result.correct;
+        document.getElementById('wrong-count').textContent = result.wrong;
+        document.getElementById('pending-count').textContent = result.pending;
+        if (result.ungraded) {
+            message.textContent = `${result.ungraded} answered question(s) could not be graded because the answer key is unavailable.`;
+            message.hidden = false;
+        }
+        const statusEl = document.getElementById('status-text');
+        statusEl.classList.remove('status-pending', 'status-passed', 'status-failed');
+        statusEl.textContent = result.status;
+        statusEl.classList.add(result.status === 'Passed' ? 'status-passed' : 'status-failed');
+    } catch (error) {
+        if (submissionController !== controller) return;
+        message.textContent = `Unable to submit the exam (${error.message}). Please try again.`;
+        message.hidden = false;
+        document.getElementById('submit-btn').disabled = false;
+        originalOrder.forEach(card => card.querySelectorAll('input').forEach(input => input.disabled = false));
+        document.querySelectorAll('.timer-btn').forEach(btn => btn.disabled = false);
+        if (timerWasRunning && timerSecondsLeft > 0) startTimer();
+    } finally {
+        if (submissionController === controller) submissionController = null;
     }
 }
 
 /* Restore original DOM order and reset all question state */
 function resetAll() {
+    if (submissionController) {
+        submissionController.abort();
+        submissionController = null;
+    }
     submitted = false;
     document.getElementById('submit-btn').disabled = false;
+    document.querySelectorAll('.timer-btn').forEach(btn => btn.disabled = false);
+    document.getElementById('submit-message').hidden = true;
     document.getElementById('right-count').textContent = '0';
     document.getElementById('wrong-count').textContent = '0';
+    document.getElementById('pending-count').textContent = '0';
     resetTimer();
 
     const statusEl = document.getElementById('status-text');
@@ -149,12 +179,15 @@ function resetAll() {
             lbl.classList.remove('correct', 'wrong');
         });
 
-        document.getElementById(`answer-${id}`).classList.remove('visible');
+        const panel = document.getElementById(`answer-${id}`);
+        panel.classList.remove('visible');
+        panel.querySelector('.answer-content').textContent = '';
+        panel.querySelector('.answer-ungraded').hidden = true;
     });
 }
 
 function shuffleQuestions() {
-    if (submitted) resetAll();
+    if (submitted || submissionController) resetAll();
 
     const container = document.querySelector('main');
     const cards = [...container.querySelectorAll('.question-card')];
