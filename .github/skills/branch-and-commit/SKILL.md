@@ -79,5 +79,4 @@ git push -u origin fix/mobile-responsive-layout
 ```
 
 ## Related
-- `.github/skills/commit-to-current-branch.skill.md` commits on the current branch without creating a new one.
-- `.github/prompt/git-branch-commit.prompt.md` is the prompt version of this workflow.
+- `.github/skills/commit-to-current-branch/SKILL.md` commits on the current branch without creating a new one.

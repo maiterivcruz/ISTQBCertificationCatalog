@@ -1,19 +1,6 @@
 from playwright.sync_api import Page, expect
 
 
-class CatalogPage:
-    def __init__(self, page: Page, base_url: str):
-        self.page = page
-        self.url = f'{base_url}/'
-
-    def open(self):
-        self.page.goto(self.url)
-        return self
-
-    def exam_links(self):
-        return self.page.locator('a[href*="/exam/"]')
-
-
 class ExamPage:
     def __init__(self, page: Page, base_url: str, cert_id='ctfl', exam='A'):
         self.page = page
@@ -72,14 +59,3 @@ class ExamPage:
 
     def expect_status(self, text):
         expect(self.status).to_have_text(text)
-
-
-class ChapterPage:
-    def __init__(self, page: Page, base_url: str, cert_id='ctfl', number=1):
-        self.page = page
-        self.url = f'{base_url}/chapter/{cert_id}/{number}/'
-        self.heading = page.locator('header h1')
-
-    def open(self):
-        self.page.goto(self.url)
-        return self

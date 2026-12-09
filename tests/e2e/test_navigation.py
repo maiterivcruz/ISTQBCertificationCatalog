@@ -1,7 +1,8 @@
 import pytest
 from playwright.sync_api import Page, expect
 
-from tests.e2e.pages.pages import CatalogPage, ExamPage
+from tests.e2e.pages.catalog import CatalogPage
+from tests.e2e.pages.exam import ExamPage
 
 
 @pytest.mark.smoke
