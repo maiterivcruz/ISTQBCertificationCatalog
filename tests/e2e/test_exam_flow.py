@@ -3,7 +3,8 @@ import re
 import pytest
 from playwright.sync_api import Page, expect
 
-from tests.e2e.pages.pages import ChapterPage, ExamPage
+from tests.e2e.pages.chapter import ChapterPage
+from tests.e2e.pages.exam import ExamPage
 
 
 @pytest.fixture

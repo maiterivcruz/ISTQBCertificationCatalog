@@ -171,7 +171,7 @@ ISTQBCertificationCatalog/
 │   └── views.py             # catalog, syllabus, question_list views + CERTIFICATIONS catalog data
 ├── tests/                   # Automated tests (see Testing below)
 │   ├── unit/                # Parsing, titles, chapter registry
-│   ├── integration/         # Django test client smoke checks
+│   ├── integration/         # Django test client and API checks
 │   ├── e2e/                 # Playwright journeys + page objects
 │   └── performance/         # Locust load profile with budgets
 ├── docs/                    # Developer guides (SKILL_*.md)
@@ -182,7 +182,7 @@ ISTQBCertificationCatalog/
 ├── requirements-dev.txt     # Test dependencies (pytest, Playwright, Locust)
 ├── pytest.ini
 ├── venv/                    # Virtual environment (not committed)
-├── db.sqlite3               # SQLite database (not committed)
+├── db.sqlite3               # Tracked seed database; local changes may contain private data
 ├── resources/
 │   └── certifications/
 │       ├── CTFL/
@@ -211,6 +211,20 @@ BASE_URL=https://<your-app>.onrender.com pytest tests/e2e -m smoke   # against R
 `--slowmo` is measured in milliseconds; adjust it to make browser actions faster or slower.
 Only the end-to-end tests open a browser; unit and integration tests run without one.
 
+### Test planning agents
+
+Select **Test Planner** or **Test Automation Engineer** in the Copilot agent
+picker. The planner creates a risk-based test plan and traceability matrix for
+one feature under `docs/testing/<feature>/` by default. Review the plan before
+asking the automation agent to implement missing coverage and update the matrix.
+Select the workspace and start a new chat if the agents do not appear.
+
+### Git skills
+
+Use `branch-and-commit` to create a branch and commit without pushing, or
+`commit-to-current-branch` to commit on the current branch. Use
+`review-and-push` separately to review the commits and confirm the push.
+
 ### Playwright Inspector
 
 ```bash
@@ -233,8 +247,11 @@ instead to keep traces only for failed tests. Pytest clears its output directory
 (`test-results/` by default) at the start of a run, so save any traces you want to keep first.
 Traces can contain page content and network data.
 
-Unit and integration tests run on a temporary copy of `db.sqlite3`; the committed
-file is never modified. Performance (Locust, budgets: p95 < 500 ms, errors < 1%):
+Unit tests do not require a database. Integration tests and the local E2E server
+each use a separate temporary snapshot of `db.sqlite3`, leaving the local file
+unchanged. These snapshots contain the local database contents; avoid using
+production or sensitive data for tests. When `BASE_URL` is set, E2E tests target
+that deployment instead. Performance (Locust, budgets: p95 < 500 ms, errors < 1%):
 
 ```bash
 gunicorn config.wsgi:application --bind 127.0.0.1:8000 --workers 2

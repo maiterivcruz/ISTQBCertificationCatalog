@@ -1,11 +1,11 @@
 ---
 name: branch-and-commit
-description: Create a new branch, carry the existing uncommitted changes onto it, commit them with a conventional message, and push with upstream tracking.
+description: Create a new branch, carry the existing uncommitted changes onto it, and commit them with a conventional message without pushing.
 ---
 
 # Branch and Commit
 
-Use this skill when you have pending changes (often made on `main` or the wrong branch) and want them on a **new branch**, committed and pushed.
+Use this skill when you have pending changes (often made on `main` or the wrong branch) and want them committed on a **new branch**. Do not push as part of this skill.
 
 ## Inputs
 - Optional branch name. If missing, suggest one from the changed files.
@@ -62,11 +62,9 @@ Format: `type(scope): imperative summary`
 git commit -m "<type>(<scope>): <summary>"
 ```
 
-### 7. Push with Upstream Tracking
-```bash
-git push -u origin <branch-name>
-```
-Then suggest a PR title and a 2-sentence description.
+### 7. Report
+Report the branch, commit, test results if available, and any excluded changes.
+For a separate review and push, use the `review-and-push` skill.
 
 ---
 
@@ -75,9 +73,8 @@ Then suggest a PR title and a 2-sentence description.
 git checkout -b fix/mobile-responsive-layout
 git add questions/static/questions/css/base.css questions/templates/questions/_sidebar.html
 git commit -m "fix(ui): make sidebar collapsible on mobile"
-git push -u origin fix/mobile-responsive-layout
 ```
 
 ## Related
-- `.github/skills/commit-to-current-branch.skill.md` commits on the current branch without creating a new one.
-- `.github/prompt/git-branch-commit.prompt.md` is the prompt version of this workflow.
+- `.github/skills/commit-to-current-branch/SKILL.md` commits on the current branch without creating a new one.
+- `.github/skills/review-and-push/SKILL.md` reviews committed changes and asks for confirmation before pushing.
