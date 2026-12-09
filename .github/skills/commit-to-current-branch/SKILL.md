@@ -6,6 +6,7 @@ description: Inspect git status, stage relevant changes safely, and create a com
 # Commit to Current Branch
 
 Use this skill whenever you need to commit pending changes directly to the **currently active branch** without switching or creating a new branch.
+Do not push as part of this skill; use `review-and-push` for a separate review and confirmation.
 
 ## Purpose
 - Inspect `git status` and diffs on the current branch.
@@ -51,8 +52,6 @@ git add <file1> <file2> ...
 # 2. Commit with conventional message
 git commit -m "<type>(<scope>): <concise imperative summary>"
 
-# 3. (Optional) Push to the remote tracking branch if requested
-git push origin $(git branch --show-current)
 ```
 
 ---

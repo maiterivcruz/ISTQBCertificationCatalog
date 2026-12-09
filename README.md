@@ -219,6 +219,12 @@ one feature under `docs/testing/<feature>/` by default. Review the plan before
 asking the automation agent to implement missing coverage and update the matrix.
 Select the workspace and start a new chat if the agents do not appear.
 
+### Git skills
+
+Use `branch-and-commit` to create a branch and commit without pushing, or
+`commit-to-current-branch` to commit on the current branch. Use
+`review-and-push` separately to review the commits and confirm the push.
+
 ### Playwright Inspector
 
 ```bash
