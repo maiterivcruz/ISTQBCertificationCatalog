@@ -39,3 +39,6 @@ starts a review; it does not by itself approve a push.
 6. Only after approval, push the reviewed branch to the reviewed target. For a
    new branch, set upstream tracking; for an existing branch, use a normal
    non-force push. Report the result and any remaining local changes.
+7. After a successful push, suggest a PR title and description based on the
+   reviewed commits. Summarize the changes and include verified test results
+   or note that tests were not run. Do not create a PR or infer its base branch.
