@@ -8,7 +8,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>ISTQB&reg; {{ cert.full_title }} ({{ cert.short }}) &mdash; {{ current_exam_label }}</title>
     <link rel="stylesheet" href="{% static 'questions/css/base.css' %}">
-    <link rel="stylesheet" href="{% static 'questions/css/question_list.css' %}">
+    <link rel="stylesheet" href="{% static 'questions/css/question_list.css' %}?v=3">
 </head>
 
 <body data-submit-url="{% url 'submit_exam' cert_id current_exam %}">
@@ -27,18 +27,18 @@
                     <button type="button" class="timer-btn" data-minutes="{{ timer_minutes.1 }}" title="Non-native speaker: {{ timer_minutes.1 }} minutes" aria-label="Non-native speaker: {{ timer_minutes.1 }} minutes">{{ timer_minutes.1 }} min</button>
                 </div>
             </div>
-            <div class="score-badge">
-                <span class="label">Correct</span>
+            <label class="score-badge status-filter">
+                <span class="label"><input type="checkbox" value="correct" aria-label="Filter correct questions" checked disabled> Correct</span>
                 <span class="count" id="right-count">0</span>
-            </div>
-            <div class="score-badge">
-                <span class="label">Wrong</span>
+            </label>
+            <label class="score-badge status-filter">
+                <span class="label"><input type="checkbox" value="wrong" aria-label="Filter wrong questions" checked disabled> Wrong</span>
                 <span class="count" id="wrong-count">0</span>
-            </div>
-            <div class="score-badge">
-                <span class="label">Pending</span>
+            </label>
+            <label class="score-badge status-filter">
+                <span class="label"><input type="checkbox" value="pending" aria-label="Filter pending questions" checked disabled> Pending</span>
                 <span class="count" id="pending-count">0</span>
-            </div>
+            </label>
             <div id="status-badge">
                 <span class="label">Status</span>
                 <span class="status-text status-pending" id="status-text">Pending</span>
@@ -59,6 +59,7 @@
         <div class="content-area">
             <main>
                 <p id="submit-message" class="page-intro" role="alert" hidden></p>
+                <p id="filter-message" class="page-intro" role="status" hidden></p>
                 <p class="page-intro">
                     Select an answer for each question, then click <strong>Submit</strong> to check your results.
                     The correct answers and explanations will be revealed after submission.
@@ -133,7 +134,7 @@
 
     </div>
 
-    <script src="{% static 'questions/js/question_list.js' %}?v=2" defer></script>
+    <script src="{% static 'questions/js/question_list.js' %}?v=3" defer></script>
 
     <footer class="site-footer">
         Disclaimer: This application is an independent, non-commercial educational project created for training and test

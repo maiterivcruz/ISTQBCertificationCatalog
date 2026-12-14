@@ -1,5 +1,7 @@
 /* Capture original DOM order on page load for reset restore */
 const originalOrder = [...document.querySelectorAll('.question-card')];
+const statusFilters = [...document.querySelectorAll('.status-filter input')];
+const filterMessage = document.getElementById('filter-message');
 
 let submitted = false;
 let submissionController = null;
@@ -58,6 +60,17 @@ document.querySelectorAll('.timer-btn').forEach(btn => {
     btn.addEventListener('click', () => startExamTimer(Number(btn.dataset.minutes)));
 });
 
+function filterQuestions() {
+    const selected = new Set(statusFilters.filter(input => input.checked).map(input => input.value));
+    originalOrder.forEach(card => {
+        card.hidden = !selected.has(card.dataset.filterStatus);
+    });
+    filterMessage.hidden = selected.size > 0;
+    filterMessage.textContent = selected.size ? '' : 'No status selected.';
+}
+
+statusFilters.forEach(input => input.addEventListener('change', filterQuestions));
+
 async function submitExam() {
     if (submitted || submissionController) return;
     const controller = new AbortController();
@@ -94,17 +107,25 @@ async function submitExam() {
         }
         const result = await response.json();
         if (submissionController !== controller) return;
-        submitted = true;
+        const statusGroups = {correct: 'correct', passed: 'correct', wrong: 'wrong', pending: 'pending', ungraded: 'pending'};
+        const cardsById = new Map(originalOrder.map(card => [card.id.replace('card-', ''), card]));
+        if (!Array.isArray(result.questions) || result.questions.length !== cardsById.size ||
+            result.questions.some(question => !cardsById.has(String(question.id)) ||
+                !Object.hasOwn(statusGroups, question.status)) ||
+            new Set(result.questions.map(question => String(question.id))).size !== cardsById.size) {
+            throw new Error('Invalid question statuses in submission response');
+        }
 
         result.questions.forEach(question => {
             const id = question.id;
+            cardsById.get(String(id)).dataset.filterStatus = statusGroups[question.status];
             answers[id].forEach(val => {
                 const label = document.getElementById(`lbl-${id}-${val}`);
-                if (question.status === 'correct' || question.status === 'wrong') {
-                    label.classList.add(question.status);
+                if (question.status === 'correct' || question.status === 'passed' || question.status === 'wrong') {
+                    label.classList.add(question.status === 'wrong' ? 'wrong' : 'correct');
                 }
             });
-            if (question.status !== 'correct') {
+            if (question.status !== 'correct' && question.status !== 'passed') {
                 question.correct_options.forEach(val => {
                     const label = document.getElementById(`lbl-${id}-${val}`);
                     if (label) label.classList.add('correct');
@@ -120,13 +141,19 @@ async function submitExam() {
         document.getElementById('wrong-count').textContent = result.wrong;
         document.getElementById('pending-count').textContent = result.pending;
         if (result.ungraded) {
-            message.textContent = `${result.ungraded} answered question(s) could not be graded because the answer key is unavailable.`;
+            message.textContent = `${result.ungraded} answered question(s) could not be graded because the answer key is unavailable. They are included in the Pending filter but not the Pending count.`;
             message.hidden = false;
         }
         const statusEl = document.getElementById('status-text');
         statusEl.classList.remove('status-pending', 'status-passed', 'status-failed');
         statusEl.textContent = result.status;
         statusEl.classList.add(result.status === 'Passed' ? 'status-passed' : 'status-failed');
+        submitted = true;
+        statusFilters.forEach(input => {
+            input.checked = true;
+            input.disabled = false;
+        });
+        filterQuestions();
     } catch (error) {
         if (submissionController !== controller) return;
         message.textContent = `Unable to submit the exam (${error.message}). Please try again.`;
@@ -153,6 +180,12 @@ function resetAll() {
     document.getElementById('right-count').textContent = '0';
     document.getElementById('wrong-count').textContent = '0';
     document.getElementById('pending-count').textContent = '0';
+    statusFilters.forEach(input => {
+        input.checked = true;
+        input.disabled = true;
+    });
+    filterMessage.hidden = true;
+    filterMessage.textContent = '';
     resetTimer();
 
     const statusEl = document.getElementById('status-text');
@@ -168,6 +201,8 @@ function resetAll() {
 
     document.querySelectorAll('.question-card').forEach((card, i) => {
         const id = card.id.replace('card-', '');
+        card.hidden = false;
+        delete card.dataset.filterStatus;
         card.querySelector('.q-number').textContent = i + 1;
 
         card.querySelectorAll('input[type="radio"], input[type="checkbox"]').forEach(r => {
