@@ -172,6 +172,8 @@ def test_failed_submission_can_be_retried(exam):
     exam.submit()
     expect(exam.page.locator('#submit-message')).to_contain_text('Unable to submit')
     expect(exam.submit_button).to_be_enabled()
+    for checkbox in exam.page.locator('.status-filter input').all():
+        expect(checkbox).to_be_disabled()
     expect(exam.cards.first.locator('input').first).to_be_enabled()
     exam.page.unroute_all()
     exam.submit()
@@ -202,6 +204,8 @@ def test_reset_ignores_response_from_inflight_submission(exam):
     }''')
     exam.submit()
     expect(exam.submit_button).to_be_disabled()
+    for checkbox in exam.page.locator('.status-filter input').all():
+        expect(checkbox).to_be_disabled()
     exam.reset_button.click()
     exam.page.evaluate('''async () => {
         window.finishSubmission(new Response(JSON.stringify({
@@ -213,3 +217,108 @@ def test_reset_ignores_response_from_inflight_submission(exam):
     expect(exam.status).to_have_text('Pending')
     expect(exam.pending).to_have_text('0')
     expect(exam.submit_button).to_be_enabled()
+    for checkbox in exam.page.locator('.status-filter input').all():
+        expect(checkbox).to_be_disabled()
+
+
+@pytest.mark.parametrize('width', [390, 1280])
+def test_status_filters_combine_and_reset(page, base_url, width):
+    page.set_viewport_size({'width': width, 'height': 900})
+    exam = ExamPage(page, base_url).open()
+    filters = {name: page.get_by_role('checkbox', name=f'Filter {name} questions')
+               for name in ('correct', 'wrong', 'pending')}
+    for checkbox in filters.values():
+        expect(checkbox).to_be_checked()
+        expect(checkbox).to_be_disabled()
+
+    radio_cards = exam.cards.filter(has=page.locator('input[type="radio"]'))
+    correct_card, wrong_card = radio_cards.nth(0), radio_cards.nth(1)
+    key = {str(q['id']): q['correct_options'] for q in exam.answer_key()}
+    correct_id = correct_card.get_attribute('id').removeprefix('card-')
+    wrong_id = wrong_card.get_attribute('id').removeprefix('card-')
+    correct_card.locator(f'input[value="{key[correct_id][0]}"]').check()
+    wrong_card.locator(f'input:not([value="{key[wrong_id][0]}"])').first.check()
+    original_numbers = exam.cards.locator('.q-number').all_text_contents()
+
+    exam.submit()
+    expect(exam.right).to_have_text('1')
+    expect(exam.wrong).to_have_text('1')
+    for checkbox in filters.values():
+        expect(checkbox).to_be_enabled()
+        expect(checkbox).to_be_checked()
+    expect(page.locator('.question-card:visible')).to_have_count(exam.cards.count())
+
+    filters['correct'].uncheck()
+    expect(correct_card).to_be_hidden()
+    expect(wrong_card).to_be_visible()
+    expect(page.locator('.question-card:visible')).to_have_count(exam.cards.count() - 1)
+    filters['pending'].uncheck()
+    expect(page.locator('.question-card:visible')).to_have_count(1)
+    expect(wrong_card).to_be_visible()
+    filters['wrong'].uncheck()
+    expect(page.locator('.question-card:visible')).to_have_count(0)
+    expect(page.locator('#filter-message')).to_have_text('No status selected.')
+    filters['correct'].check()
+    expect(correct_card).to_be_visible()
+    expect(page.locator('.question-card:visible')).to_have_count(1)
+    expect(page.locator('#filter-message')).to_be_hidden()
+    assert exam.cards.locator('.q-number').all_text_contents() == original_numbers
+
+    if width == 390:
+        page.locator('#sidebar-toggle-btn').click()
+        expect(page.locator('#exam-sidebar')).to_be_visible()
+        assert page.evaluate(
+            'document.documentElement.scrollWidth - document.documentElement.clientWidth') <= 1
+
+    exam.reset_button.click()
+    expect(page.locator('.question-card:visible')).to_have_count(exam.cards.count())
+    for checkbox in filters.values():
+        expect(checkbox).to_be_checked()
+        expect(checkbox).to_be_disabled()
+    assert exam.cards.locator('.q-number').all_text_contents() == original_numbers
+    exam.submit()
+    expect(exam.pending).to_have_text(str(exam.cards.count()))
+    for checkbox in filters.values():
+        expect(checkbox).to_be_checked()
+        expect(checkbox).to_be_enabled()
+
+
+def test_status_filters_support_passed_and_ungraded_response_values(exam):
+    def alter_response(route):
+        response = route.fetch()
+        result = response.json()
+        result['questions'][0]['status'] = 'passed'
+        result['questions'][1]['status'] = 'ungraded'
+        result['ungraded'] = 1
+        route.fulfill(response=response, json=result)
+
+    exam.page.route('**/api/exam/**/submit/', alter_response)
+    exam.submit()
+    correct = exam.page.get_by_role('checkbox', name='Filter correct questions')
+    pending = exam.page.get_by_role('checkbox', name='Filter pending questions')
+    expect(correct).to_be_enabled()
+    expect(exam.page.locator('#submit-message')).to_contain_text('Pending filter but not the Pending count')
+    correct.uncheck()
+    expect(exam.cards.nth(0)).to_be_hidden()
+    expect(exam.cards.nth(1)).to_be_visible()
+    pending.uncheck()
+    expect(exam.cards.nth(1)).to_be_hidden()
+
+
+def test_invalid_question_status_keeps_filters_disabled_and_allows_retry(exam):
+    def alter_response(route):
+        response = route.fetch()
+        result = response.json()
+        result['questions'][0]['status'] = 'unknown'
+        route.fulfill(response=response, json=result)
+
+    exam.page.route('**/api/exam/**/submit/', alter_response)
+    exam.submit()
+    expect(exam.page.locator('#submit-message')).to_contain_text('Invalid question statuses')
+    expect(exam.submit_button).to_be_enabled()
+    expect(exam.page.locator('.question-card:visible')).to_have_count(exam.cards.count())
+    for checkbox in exam.page.locator('.status-filter input').all():
+        expect(checkbox).to_be_disabled()
+    exam.page.unroute_all()
+    exam.submit()
+    expect(exam.page.get_by_role('checkbox', name='Filter pending questions')).to_be_enabled()

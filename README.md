@@ -13,7 +13,7 @@ A Django web app for browsing the full ISTQB® certification catalog and practic
 - Each card links to its official **Syllabus PDF**, plus interactive **Exam** buttons for certifications with loaded sample exam questions
 - Questions displayed as cards with radio-button answer options
 - **Submit** button grades all answers at once; correct/wrong highlighted in green/red, and unanswered questions count as pending and earn zero points
-- Sticky header with Correct / Wrong / Pending counters and a Pass/Fail status badge
+- Sticky header with Correct / Wrong / Pending counters that filter questions after submission, and a Pass/Fail status badge. Ungraded questions appear under the Pending filter but are not included in its count.
 - **Reset** button clears all selections and scores
 - **Shuffle** button randomizes the question order; **Reset** restores the original order
 - Left sidebar to switch between exam sets and jump to the syllabus PDF

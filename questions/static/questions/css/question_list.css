@@ -67,6 +67,27 @@ header h1 {
     line-height: 1.1;
 }
 
+.status-filter .label {
+    display: flex;
+    align-items: center;
+    gap: .3rem;
+}
+
+.status-filter input {
+    width: .9rem;
+    height: .9rem;
+    accent-color: #a3b2ff;
+    cursor: pointer;
+}
+
+.status-filter:has(input:enabled) {
+    cursor: pointer;
+}
+
+.status-filter input:disabled {
+    cursor: not-allowed;
+}
+
 #right-count {
     color: #68d391;
 }
